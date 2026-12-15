@@ -1,0 +1,12 @@
+/build/
+/out/
+# Local Ableton audition set and its backups
+/test Project/
+/.vs/
+*.vst3/
+*.zip
+*.log
+*.obj
+*.pdb
+*.user
+__pycache__/

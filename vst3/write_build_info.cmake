@@ -1,0 +1,5 @@
+if(NOT DEFINED OUTPUT_FILE)
+    message(FATAL_ERROR "OUTPUT_FILE is required")
+endif()
+string(TIMESTAMP BUILT_UTC "%Y-%m-%d %H:%M:%S UTC" UTC)
+file(WRITE "${OUTPUT_FILE}" "Cutter 0.4.0\nBuilt: ${BUILT_UTC}\nConfig: ${CONFIG}\nBinary: ${BUNDLE_BINARY}\n")
