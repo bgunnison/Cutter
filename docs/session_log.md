@@ -101,3 +101,11 @@ Human-readable history of Cutter development.
 - Files: .gitignore, .git metadata, docs/session_log.md
 - Commands: GitHub repository metadata; gh auth status; git ls-remote; git init --initial-branch=main; git remote add origin; build.bat
 - Commit: (pending) Initial Cutter VST3 plugin
+
+## [2026-12-15T08:54:45.1194691-08:00] GitHub publication completed
+- Actor: agent
+- Session: sess-20261215T165247-45a38dd5
+- Summary: Committed 25 project source/resource/script/test/documentation files and pushed main to https://github.com/bgunnison/Cutter. Verified the remote main SHA matches the local commit and set origin/main tracking. Build artifacts, release ZIP and local Live test projects remain ignored. Debug and Release build/test suites pass. This publication record is included in a follow-up documentation commit.
+- Files: docs/session_log.md; initial repository contents
+- Commands: git diff --cached --check; git commit; git push --set-upstream origin main; git ls-remote; git status
+- Commit: 64fd55f0c175e6879eee24f64e37b7686990d875 Initial Cutter VST3 plugin
