@@ -109,3 +109,13 @@ Human-readable history of Cutter development.
 - Files: docs/session_log.md; initial repository contents
 - Commands: git diff --cached --check; git commit; git push --set-upstream origin main; git ls-remote; git status
 - Commit: 64fd55f0c175e6879eee24f64e37b7686990d875 Initial Cutter VST3 plugin
+
+## [2026-12-15T09:00:16.9236490-08:00] v0.4.0 release published
+- Actor: user/agent
+- Session: sess-20261215T165247-45a38dd5
+- Summary: User explicitly requested a v0.4.0 GitHub release with Cutter.vst3.zip. Verified ZIP integrity, Release/version metadata, and binary/UI/logo equality with the current build. Created a draft, uploaded the ZIP, downloaded it and verified byte-for-byte SHA256 equality, then published as the latest stable release. Verified GitHub API reports draft=false, prerelease=false, uploaded asset, and tag points to source commit 1c80b4052ea359795e8012e21dbfc062b437b1c3. Added direct download/release links to README.
+- Release: https://github.com/bgunnison/Cutter/releases/tag/v0.4.0
+- Asset: Cutter.vst3.zip; 1,900,431 bytes; SHA256 184969e68de4bd2b50bf2e7f789cd692f756aa4fff5c353fe28e845f657b2a86
+- Files: README.md, docs/session_log.md; ignored build/release-notes-v0.4.0.md and verification download
+- Commands: ZIP/hash checks; gh release create/view/download/edit; GitHub release API; git fetch origin tag v0.4.0
+- Commit: release tag v0.4.0 targets 1c80b4052ea359795e8012e21dbfc062b437b1c3; download links and this record accompany a documentation commit.

@@ -4,6 +4,10 @@ Cutter is a Windows VST3 rhythmic mute / tremolo effect for Ableton Live. Its mu
 
 The build uses the Steinberg VST3 SDK and VSTGUI foundation from the neighboring OverFilter project, including its shared animated logo. Cutter has its own DSP, parameter IDs, plugin identities, and editor.
 
+## Download
+
+[Download Cutter.vst3.zip for Windows x64](https://github.com/bgunnison/Cutter/releases/download/v0.4.0/Cutter.vst3.zip). See the [v0.4.0 release](https://github.com/bgunnison/Cutter/releases/tag/v0.4.0) for installation instructions and release notes.
+
 ## Controls
 
 | Control | Behavior |
