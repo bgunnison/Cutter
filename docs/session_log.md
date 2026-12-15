@@ -229,3 +229,11 @@ Human-readable history of Cutter development.
 - Files: README.md, project.md, tools/generate_ui.py, vst3 source/UI/tests/build-version files, docs/session_log.md
 - Commands: git fetch origin; git status/log/diff; git rev-list HEAD...origin/main; inspect test/build metadata and ZIP SHA256; git diff --check
 - Commit: (next action)
+
+## [2026-12-15T14:52:53.9263669-08:00] v0.5.0 source published to GitHub
+- Actor: agent
+- Session: sess-20261215T165247-45a38dd5
+- Summary: Committed and pushed all reviewed changes to origin/main. git ls-remote confirms GitHub main equals the local feature commit a607b1387fffd157441e8cc31844f0e08a5b0f11; working tree was clean after push. This follow-up entry records the publication. GitHub release assets and the running Live set were unchanged.
+- Files: docs/session_log.md (publication record)
+- Commands: git commit; git push origin main; git ls-remote --heads origin main; git status --short --branch
+- Commit: a607b1387fffd157441e8cc31844f0e08a5b0f11 Add SYNC/TIME rate mode and refresh Cutter v0.5.0 editor
