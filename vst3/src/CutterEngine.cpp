@@ -50,8 +50,12 @@ void CutterEngine::rewindFades() {
     elapsedBars_ = phase_ = 0.0;
     meter_.level = params_[kLevelStart];
     meter_.time = params_[kTimeStart];
-    meter_.rateQuarterNotes = ratePeriod(params_[kRate]);
+    updateRate(0.0);
     meter_.levelProgress = meter_.timeProgress = meter_.rateProgress = 0.0;
+}
+void CutterEngine::updateRate(double progress) {
+    meter_.rateQuarterNotes = fadedRatePeriod(params_[kRate],params_[kRateEnd],progress);
+    meter_.rateMilliseconds = fadedTimePeriod(params_[kRateTimeStart],params_[kRateTimeEnd],progress);
 }
 void CutterEngine::setParameters(const Parameters& values) {
     for (uint32_t i = 0; i < kParameterCount; ++i) params_[i] = clamp01(values[i]);
@@ -69,7 +73,7 @@ void CutterEngine::setParameter(uint32_t id, double value) {
         if (triggerSource(value) != TriggerSource::Midi) trigger();
     }
     if (started_ && previous != value && (id == kRetrigger || id == kLevelPingPong ||
-        id == kTimePingPong || id == kRatePingPong)) startTransition();
+        id == kTimePingPong || id == kRatePingPong || id == kRateMode)) startTransition();
     // A momentary trigger acts on its rising edge; release is harmless.
     if (id == kTrigger && previous < 0.5 && value >= 0.5) trigger();
 }
@@ -98,11 +102,11 @@ void CutterEngine::beginBlock(const Timing& timing) {
         if (triggerSource(params_[kTriggerSource]) == TriggerSource::Midi) stopFades();
         else {
             trigger();
-            phase_ = timing.quarterPosition/ratePeriod(params_[kRate]);
+            phase_ = params_[kRateMode] >= 0.5 ? 0.0 : timing.quarterPosition/ratePeriod(params_[kRate]);
             phase_ -= std::floor(phase_);
         }
         pendingPlaybackStart_ = false;
-    } else if (triggerSource(params_[kTriggerSource]) == TriggerSource::Playback) {
+    } else if (triggerSource(params_[kTriggerSource]) == TriggerSource::Playback && params_[kRateMode] < 0.5) {
         const bool jumped = hasPosition_ && timing.playing &&
             std::abs(timing.quarterPosition-expectedQuarterPosition_) > beatsPerSample_*2.0+1e-7;
         const bool constantRate = rateIndex(params_[kRate]) == rateIndex(params_[kRateEnd]);
@@ -163,22 +167,25 @@ double CutterEngine::nextGain() {
         const double levelProgress = progress(elapsedBars_, fadeBars(params_[kLevelBars]), loop, params_[kLevelPingPong] >= 0.5);
         const double timeProgress = progress(elapsedBars_, fadeBars(params_[kTimeBars]), loop, params_[kTimePingPong] >= 0.5);
         const double rateProgress = progress(elapsedBars_, fadeBars(params_[kRateBars]), loop, params_[kRatePingPong] >= 0.5);
+        const bool timeRate = params_[kRateMode] >= 0.5;
+        const bool constantRate = timeRate ? params_[kRateTimeStart] == params_[kRateTimeEnd]
+            : rateIndex(params_[kRate]) == rateIndex(params_[kRateEnd]);
         const bool levelWrap = params_[kLevelPingPong] < 0.5 && levelProgress < meter_.levelProgress && params_[kLevelStart] != params_[kLevelEnd];
         const bool timeWrap = params_[kTimePingPong] < 0.5 && timeProgress < meter_.timeProgress && params_[kTimeStart] != params_[kTimeEnd];
-        const bool rateWrap = params_[kRatePingPong] < 0.5 && rateProgress < meter_.rateProgress && rateIndex(params_[kRate]) != rateIndex(params_[kRateEnd]);
+        const bool rateWrap = params_[kRatePingPong] < 0.5 && rateProgress < meter_.rateProgress && !constantRate;
         if (loop && (levelWrap || timeWrap || rateWrap)) startTransition();
         meter_.levelProgress = levelProgress;
         meter_.timeProgress = timeProgress;
         meter_.rateProgress = rateProgress;
         meter_.level = params_[kLevelStart] + (params_[kLevelEnd]-params_[kLevelStart])*meter_.levelProgress;
         meter_.time = params_[kTimeStart] + (params_[kTimeEnd]-params_[kTimeStart])*meter_.timeProgress;
-        meter_.rateQuarterNotes = fadedRatePeriod(params_[kRate], params_[kRateEnd], rateProgress);
-        const bool rateDone = rateIndex(params_[kRate]) == rateIndex(params_[kRateEnd]) || rateProgress >= 1.0;
+        updateRate(rateProgress);
+        const bool rateDone = constantRate || rateProgress >= 1.0;
         meter_.status = !loop && levelProgress >= 1.0 && timeProgress >= 1.0 && rateDone ? Status::Holding : Status::Running;
         if (params_[kBypass] < 0.5)
             target = 1.0 - params_[kWetDry]*meter_.level*muteWave(phase_, meter_.time, params_[kShape]);
         elapsedBars_ += barsPerSample_;
-        phase_ += beatsPerSample_/meter_.rateQuarterNotes;
+        phase_ += timeRate ? 1000.0/(sampleRate_*meter_.rateMilliseconds) : beatsPerSample_/meter_.rateQuarterNotes;
         phase_ -= std::floor(phase_);
     }
     if (transitionSample_ < transitionLength_) {

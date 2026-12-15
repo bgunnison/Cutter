@@ -150,12 +150,13 @@ template <typename Sample> void CutterProcessor::render(ProcessData& data) {
 void CutterProcessor::publishMeters(ProcessData& data) {
     if (!data.outputParameterChanges) return;
     const auto& meter = engine_.meter();
-    const std::array<std::pair<ParamID, double>, 9> values {{
+    const std::array<std::pair<ParamID, double>, 10> values {{
         {kCurrentLevel, meter.level}, {kCurrentTime, meter.time},
         {kLevelProgress, meter.levelProgress}, {kTimeProgress, meter.timeProgress},
         {kStatus, static_cast<double>(meter.status)/4.0},
         {kCurrentRate, rateMeterNormalized(meter.rateQuarterNotes)}, {kRateProgress, meter.rateProgress},
-        {kMidiNote, (meter.midiNote+1)/128.0}, {kMidiCount, (meter.midiCount%10000)/9999.0}
+        {kMidiNote, (meter.midiNote+1)/128.0}, {kMidiCount, (meter.midiCount%10000)/9999.0},
+        {kCurrentRateTime, rateTimeNormalized(meter.rateMilliseconds)}
     }};
     for (const auto& item : values) {
         int32 queueIndex = 0, pointIndex = 0;

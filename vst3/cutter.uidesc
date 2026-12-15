@@ -11,6 +11,16 @@
     <color name="Grey" rgba="#46536aff" />
     <color name="Transparent" rgba="#00000000" />
   </colors>
+  <gradients>
+    <gradient name="RateModeNormal">
+      <color-stop rgba="#0a0e18ff" start="0" />
+      <color-stop rgba="#0a0e18ff" start="1" />
+    </gradient>
+    <gradient name="RateModeSelected">
+      <color-stop rgba="#ba9cffff" start="0" />
+      <color-stop rgba="#ba9cffff" start="1" />
+    </gradient>
+  </gradients>
   <fonts>
     <font name="Default" font-name="Arial" size="12" bold="false" />
     <font name="Small" font-name="Arial" size="11" bold="false" />
@@ -39,6 +49,9 @@
     <control-tag name="LevelPingPong" tag="15" />
     <control-tag name="TimePingPong" tag="16" />
     <control-tag name="RatePingPong" tag="17" />
+    <control-tag name="RateMode" tag="18" />
+    <control-tag name="RateTimeStart" tag="19" />
+    <control-tag name="RateTimeEnd" tag="20" />
     <control-tag name="CurrentLevel" tag="100" />
     <control-tag name="CurrentTime" tag="101" />
     <control-tag name="LevelProgress" tag="102" />
@@ -48,29 +61,31 @@
     <control-tag name="RateProgress" tag="106" />
     <control-tag name="MidiNote" tag="107" />
     <control-tag name="MidiCount" tag="108" />
+    <control-tag name="CurrentRateTime" tag="109" />
   </control-tags>
   <template name="view" class="CViewContainer" origin="0, 0" size="1000, 610" background-color="Blue" transparent="false">
     <view class="CViewContainer" origin="0, 0" size="1000, 86" background-color="White" transparent="false" />
     <view class="CAutoAnimation" origin="12, 12" size="80, 60" bitmap="LogoAnim" animation-time="80" min-value="0" max-value="30" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="110, 12" size="230, 34" title="CUTTER" font="Title" font-color="Black" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="112, 49" size="295, 18" title="RHYTHMIC MUTE / BAR FADES" font="Small" font-color="Grey" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="112, 49" size="295, 18" title="RHYTHMIC TREMOLO" font="Small" font-color="Grey" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="808, 15" size="166, 22" title="VirtualRobot" font="Section" font-color="Black" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="right" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="890, 48" size="84, 18" title="0.4.0" font="Small" font-color="Grey" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="right" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="890, 48" size="84, 18" title="0.5.0" font="Small" font-color="Grey" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="right" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="24, 102" size="60, 20" title="SQUARE" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CSlider" origin="88, 101" size="320, 20" control-tag="Shape" orientation="horizontal" draw-back="true" draw-back-color="Black" draw-frame="true" draw-frame-color="Grey" draw-value="true" draw-value-color="Cyan" mode="free click" frame-width="1" wants-focus="true" min-value="0" max-value="1" default-value="0" wheel-inc-value="0.01" />
     <view class="CTextLabel" origin="418, 102" size="36, 20" title="SINE" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextEdit" origin="464, 99" size="65, 24" control-tag="Shape" font="Default" font-color="Text" back-color="Black" frame-color="Grey" frame-width="1" text-alignment="center" wants-focus="true" value-precision="2" />
     <view class="CTextLabel" origin="535, 102" size="16, 20" title="%" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CView" origin="574, 97" size="295, 30" custom-view-name="MidiMonitor" mouse-enabled="false" />
-    <view class="CTextLabel" origin="24, 123" size="245, 18" title="WAVEFORM: 4 QUARTER NOTES" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CView" origin="24, 123" size="500, 18" custom-view-name="RatePreviewHeading" mouse-enabled="false" />
     <view class="CCheckBox" origin="877, 101" size="104, 24" control-tag="Bypass" title="Bypass" font="Default" font-color="Text" boxfill-color="Black" boxframe-color="Text" checkmark-color="Cyan" wants-focus="true" />
     <view class="CView" origin="24, 142" size="952, 128" custom-view-name="CutterPreview" mouse-enabled="false" />
-    <view class="CTextLabel" origin="24, 288" size="175, 22" title="MUTE LEVEL" font="Section" font-color="Cyan" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="348, 288" size="240, 22" title="MUTE TIME" font="Section" font-color="Orange" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="672, 288" size="240, 22" title="MUTE RATE" font="Section" font-color="Violet" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="24, 288" size="175, 22" title="LEVEL" font="Section" font-color="Cyan" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="348, 288" size="240, 22" title="DUTY" font="Section" font-color="Orange" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="672, 288" size="240, 22" title="RATE" font="Section" font-color="Violet" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CSegmentButton" origin="843, 286" size="132, 26" control-tag="RateMode" segment-names="SYNC,TIME" style="horizontal" font="Default" text-color="Text" text-color-highlighted="Black" frame-color="Grey" frame-width="1" gradient="RateModeNormal" gradient-highlighted="RateModeSelected" round-radius="0" wants-focus="true" />
     <view class="CTextLabel" origin="24, 312" size="310, 18" title="100% = full silence" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="348, 312" size="300, 18" title="Portion of each cycle muted" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="672, 312" size="305, 18" title="Tremolo speed: smooth start-to-end sweep" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CTextLabel" origin="672, 312" size="305, 18" title="Cycle length: smooth start-to-end sweep" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="24, 346" size="42, 20" title="Start" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CSlider" origin="72, 346" size="130, 20" control-tag="LevelStart" orientation="horizontal" draw-back="true" draw-back-color="Black" draw-frame="true" draw-frame-color="Grey" draw-value="true" draw-value-color="Cyan" mode="free click" frame-width="1" wants-focus="true" min-value="0" max-value="1" default-value="0" wheel-inc-value="0.01" />
     <view class="CTextEdit" origin="212, 344" size="76, 24" control-tag="LevelStart" font="Default" font-color="Text" back-color="Black" frame-color="Grey" frame-width="1" text-alignment="center" wants-focus="true" value-precision="2" />
@@ -100,27 +115,33 @@
     <view class="CParamDisplay" origin="536, 418" size="76, 24" control-tag="CurrentTime" font="Default" font-color="Orange" back-color="Black" frame-color="Grey" text-alignment="center" value-precision="1" />
     <view class="CTextLabel" origin="618, 420" size="16, 20" title="%" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="672, 346" size="42, 20" title="Start" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="COptionMenu" origin="720, 342" size="255, 26" control-tag="Rate" font="Default" font-color="Text" back-color="Black" frame-color="Grey" text-alignment="center" wants-focus="true" />
     <view class="CTextLabel" origin="672, 382" size="42, 20" title="End" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="COptionMenu" origin="720, 378" size="255, 26" control-tag="RateEnd" font="Default" font-color="Text" back-color="Black" frame-color="Grey" text-alignment="center" wants-focus="true" />
+    <view class="CViewContainer" origin="720, 342" size="255, 62" custom-view-name="RateInputs" transparent="true">
+      <view class="COptionMenu" origin="0, 0" size="255, 26" control-tag="Rate" font="Default" font-color="Text" back-color="Black" frame-color="Grey" text-alignment="center" wants-focus="true" />
+      <view class="COptionMenu" origin="0, 36" size="255, 26" control-tag="RateEnd" font="Default" font-color="Text" back-color="Black" frame-color="Grey" text-alignment="center" wants-focus="true" />
+      <view class="CTextEdit" origin="0, 0" size="215, 24" control-tag="RateTimeStart" font="Default" font-color="Text" back-color="Black" frame-color="Grey" frame-width="1" text-alignment="center" wants-focus="true" value-precision="2" />
+      <view class="CTextEdit" origin="0, 36" size="215, 24" control-tag="RateTimeEnd" font="Default" font-color="Text" back-color="Black" frame-color="Grey" frame-width="1" text-alignment="center" wants-focus="true" value-precision="2" />
+      <view class="CTextLabel" origin="223, 2" size="30, 20" title="ms" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+      <view class="CTextLabel" origin="223, 38" size="30, 20" title="ms" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    </view>
     <view class="CTextLabel" origin="672, 420" size="42, 20" title="Fade" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextEdit" origin="720, 418" size="72, 24" control-tag="RateBars" font="Default" font-color="Text" back-color="Black" frame-color="Grey" frame-width="1" text-alignment="center" wants-focus="true" value-precision="2" />
     <view class="CTextLabel" origin="798, 420" size="32, 20" title="bars" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="830, 420" size="30, 20" title="Now" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CParamDisplay" origin="860, 418" size="115, 24" control-tag="CurrentRate" font="Default" font-color="Violet" back-color="Black" frame-color="Grey" text-alignment="center" />
+    <view class="CViewContainer" origin="860, 418" size="115, 24" custom-view-name="RateInputs" transparent="true">
+      <view class="CParamDisplay" origin="0, 0" size="115, 24" control-tag="CurrentRate" font="Default" font-color="Violet" back-color="Black" frame-color="Grey" text-alignment="center" />
+      <view class="CParamDisplay" origin="0, 0" size="82, 24" control-tag="CurrentRateTime" font="Default" font-color="Violet" back-color="Black" frame-color="Grey" text-alignment="center" value-precision="2" />
+      <view class="CTextLabel" origin="88, 2" size="27, 20" title="ms" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    </view>
     <view class="CCheckBox" origin="24, 452" size="110, 24" control-tag="LevelPingPong" title="Ping-Pong" font="Default" font-color="Text" boxfill-color="Black" boxframe-color="Text" checkmark-color="Cyan" wants-focus="true" />
-    <view class="CTextLabel" origin="144, 455" size="180, 20" title="one direction = Fade bars" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CCheckBox" origin="348, 452" size="110, 24" control-tag="TimePingPong" title="Ping-Pong" font="Default" font-color="Text" boxfill-color="Black" boxframe-color="Text" checkmark-color="Cyan" wants-focus="true" />
-    <view class="CTextLabel" origin="468, 455" size="180, 20" title="one direction = Fade bars" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CCheckBox" origin="672, 452" size="110, 24" control-tag="RatePingPong" title="Ping-Pong" font="Default" font-color="Text" boxfill-color="Black" boxframe-color="Text" checkmark-color="Cyan" wants-focus="true" />
-    <view class="CTextLabel" origin="792, 455" size="180, 20" title="one direction = Fade bars" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CTextLabel" origin="24, 509" size="64, 20" title="TRIGGER" font="Default" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="COptionMenu" origin="94, 505" size="130, 26" control-tag="TriggerSource" font="Default" font-color="Text" back-color="Black" frame-color="Grey" text-alignment="center" wants-focus="true" />
     <view class="CCheckBox" origin="246, 506" size="220, 24" control-tag="Retrigger" title="Retrigger / loop fades" font="Default" font-color="Text" boxfill-color="Black" boxframe-color="Text" checkmark-color="Cyan" wants-focus="true" />
     <view class="CTextButton" origin="488, 505" size="100, 27" control-tag="Trigger" title="TRIGGER" font="Default" text-color="Cyan" text-color-highlighted="Black" frame-color="Grey" frame-color-highlighted="Cyan" kick-style="true" round-radius="0" wants-focus="true" gradient-start-color="Black" gradient-end-color="Black" gradient-start-color-highlighted="Cyan" gradient-end-color-highlighted="Cyan" />
     <view class="CTextLabel" origin="742, 510" size="36, 20" title="WET" font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
     <view class="CSlider" origin="782, 508" size="194, 20" control-tag="WetDry" orientation="horizontal" draw-back="true" draw-back-color="Black" draw-frame="true" draw-frame-color="Grey" draw-value="true" draw-value-color="Cyan" mode="free click" frame-width="1" wants-focus="true" min-value="0" max-value="1" default-value="0" wheel-inc-value="0.01" />
-    <view class="CTextLabel" origin="24, 547" size="950, 18" title="Playback starts on Play. MIDI Note: note-on starts/restarts, note-off resets. Stop returns dry." font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
-    <view class="CTextLabel" origin="24, 571" size="950, 18" title="Retrigger loops the fades. Each Ping-Pong checkbox alternates its fade Start &gt; End &gt; Start." font="Small" font-color="Text" back-color="Transparent" frame-color="Transparent" style-no-frame="true" text-alignment="left" transparent="true" mouse-enabled="false" />
+    <view class="CView" origin="24, 547" size="950, 54" custom-view-name="TriggerHelp" mouse-enabled="false" />
   </template>
 </vstgui-ui-description>

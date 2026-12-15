@@ -258,6 +258,97 @@ void phaseAcrossBlocks() {
         near(blocked.nextGain(),reference.nextGain(),1e-12,"rate sweep is independent of host block size");
     }
 }
+void timeRates() {
+    auto p=kDefaults; p[kRateMode]=1; p[kShape]=1; p[kLevelStart]=p[kLevelEnd]=1;
+    p[kRateTimeStart]=p[kRateTimeEnd]=rateTimeNormalized(250);
+    auto slow=engine(p), fast=engine(p);
+    auto low=timing(60), high=timing(180); low.quarterPosition=13.25; high.quarterPosition=87.5;
+    slow.beginBlock(low); fast.beginBlock(high);
+    double previous=1; int cycles=0;
+    for(int i=0;i<96000;++i) {
+        if(i==48000) { high.tempo=95; high.quarterPosition=800; fast.beginBlock(high); }
+        const double gain=slow.nextGain();
+        near(fast.nextGain(),gain,1e-12,"TIME frequency and phase ignore tempo changes and musical seeks");
+        if(previous<0.5 && gain>=0.5) ++cycles;
+        previous=gain;
+    }
+    check(cycles==8,"250 ms rate produces eight audible cycles in two seconds");
+    near(slow.meter().rateMilliseconds,250,1e-10,"TIME meter uses milliseconds");
+    p=kDefaults; p[kRateMode]=1; p[kRateBars]=barsNormalized(1);
+    p[kRateTimeStart]=rateTimeNormalized(1000); p[kRateTimeEnd]=rateTimeNormalized(250);
+    auto e=engine(p); e.beginBlock(timing()); run(e,48000); e.nextGain();
+    near(e.meter().rateMilliseconds,500,1e-7,"TIME fade midpoint has equal frequency ratios");
+    run(e,48000); e.nextGain(); near(e.meter().rateMilliseconds,250,1e-10,"TIME one-shot reaches end");
+    run(e,1000); e.nextGain(); near(e.meter().rateMilliseconds,250,1e-10,"TIME one-shot holds end");
+    p[kRetrigger]=p[kRatePingPong]=1; e=engine(p); e.beginBlock(timing());
+    int rendered=0;
+    auto at=[&](int sample) { while(rendered<=sample) { e.nextGain(); ++rendered; } };
+    at(96000); near(e.meter().rateMilliseconds,250,1e-7,"TIME ping-pong reaches end after one bar");
+    at(144000); near(e.meter().rateMilliseconds,500,1e-7,"TIME ping-pong return midpoint");
+    at(192000); near(e.meter().rateMilliseconds,1000,1e-7,"TIME ping-pong returns to start");
+    near(e.meter().levelProgress,0.5,1e-8,"TIME rate loop leaves level fade independent");
+    p[kRatePingPong]=0; e=engine(p); e.beginBlock(timing()); run(e,96000); e.nextGain();
+    near(e.meter().rateMilliseconds,1000,1e-7,"TIME retrigger loop resets to start");
+    p[kShape]=1; p[kLevelStart]=p[kLevelEnd]=1; p[kRateBars]=barsNormalized(0.25); p[kRatePingPong]=1;
+    auto reference=engine(p), blocked=engine(p); reference.beginBlock(timing());
+    for(int i=0;i<100000;++i) {
+        if(i%137==0) { auto t=timing(); t.quarterPosition=i/24000.0; blocked.beginBlock(t); }
+        near(blocked.nextGain(),reference.nextGain(),1e-12,"TIME sweep is independent of audio block size");
+    }
+    p[kTriggerSource]=0.5; e=engine(p); e.beginBlock(timing()); e.noteOn(60); run(e,12000); e.nextGain();
+    near(e.meter().rateMilliseconds,500,1e-7,"MIDI starts TIME fade");
+    e.noteOn(62); e.nextGain(); near(e.meter().rateMilliseconds,1000,1e-10,"next MIDI note restarts TIME rate");
+    run(e,1000); e.noteOff(62); e.nextGain();
+    near(e.meter().rateMilliseconds,1000,1e-10,"MIDI release resets TIME start");
+    check(e.meter().status==Status::Waiting,"TIME MIDI mode waits after release");
+    e=engine(p); e.beginBlock(timing()); e.noteOn(); run(e,1000);
+    const double before=e.nextGain(); e.setParameter(kRateMode,0);
+    near(e.nextGain(),before,1e-12,"rate mode switch starts with continuous gain");
+    for(double ms : {10.0,250.0,500.0,16000.0})
+        near(rateTimeMs(rateTimeNormalized(ms)),ms,1e-10,"TIME parameter conversion round trip");
+}
+void minimumTimeAudio() {
+    // Exercise the exact normalized-zero endpoint, including an edit made
+    // while the waveform is fully muted, rather than only testing the meter.
+    for (double sampleRate : {44100.0,48000.0,96000.0}) {
+        for (double shape : {0.0,1.0}) {
+            for (bool midi : {false,true}) {
+                for (bool sweep : {false,true}) {
+                    auto p=kDefaults;
+                    p[kRateMode]=1; p[kShape]=shape; p[kLevelStart]=p[kLevelEnd]=1;
+                    p[kTriggerSource]=midi ? 0.5 : 0.0;
+                    p[kRateTimeStart]=p[kRateTimeEnd]=rateTimeNormalized(500);
+                    p[kRateBars]=barsNormalized(0.25);
+                    p[kRetrigger]=p[kRatePingPong]=sweep ? 1.0 : 0.0;
+                    CutterEngine e; check(e.prepare(sampleRate),"minimum TIME prepare");
+                    e.setParameters(p); e.beginBlock(timing());
+                    if (midi) e.noteOn(60);
+                    run(e,static_cast<int>(sampleRate*0.25));
+                    check(e.nextGain()<0.01,"edit begins in the muted part of the cycle");
+                    e.setParameter(kRateTimeStart,0);
+                    if (!sweep) e.setParameter(kRateTimeEnd,0);
+                    double lowestRms=1;
+                    for (int second=0;second<4;++second) {
+                        double energy=0; int cycles=0; double previous=1;
+                        for (int sample=0;sample<static_cast<int>(sampleRate);++sample) {
+                            const double gain=e.nextGain();
+                            check(std::isfinite(gain) && gain>=0 && gain<=1,"minimum TIME gain finite and bounded");
+                            energy+=gain*gain;
+                            if (previous<0.5 && gain>=0.5) ++cycles;
+                            previous=gain;
+                        }
+                        const double rms=std::sqrt(energy/sampleRate);
+                        lowestRms=std::min(lowestRms,rms);
+                        check(rms>0.3,"10 ms fixed or looping TIME fade must remain audible");
+                        if (!sweep) check(cycles>=99 && cycles<=101,"10 ms produces 100 audible cycles per second");
+                    }
+                    std::cout<<"10 ms "<<sampleRate<<" Hz, shape "<<shape<<", MIDI "<<midi
+                        <<", sweep "<<sweep<<": minimum RMS "<<lowestRms<<'\n';
+                }
+            }
+        }
+    }
+}
 void retriggerTransitions() {
     auto p=kDefaults; p[kShape]=1; p[kLevelStart]=p[kLevelEnd]=1; p[kTriggerSource]=1;
     auto e=engine(p); e.beginBlock(timing()); e.trigger(); run(e,12000);
@@ -289,6 +380,7 @@ void state() {
     Parameters p=kDefaults; p[kLevelStart]=0.73; p[kRetrigger]=1; p[kTrigger]=1;
     p[kRateEnd]=4.0/15.0; p[kRateBars]=barsNormalized(8);
     p[kLevelPingPong]=p[kRatePingPong]=1;
+    p[kRateMode]=1; p[kRateTimeStart]=rateTimeNormalized(35); p[kRateTimeEnd]=rateTimeNormalized(3200);
     MemoryStream stream; check(writeState(&stream,p),"write state");
     stream.seek(0,IBStream::kIBSeekSet,nullptr); Parameters restored {};
     check(readState(&stream,restored),"read state"); p[kTrigger]=0;
@@ -315,6 +407,16 @@ void state() {
     v2.seek(0,IBStream::kIBSeekSet,nullptr); check(readState(&v2,restored),"version 2 loads");
     near(restored[kRateEnd],old[kRateEnd],0,"version 2 rate sweep preserved");
     near(restored[kRatePingPong],0,0,"version 2 rate ping-pong disabled");
+    near(restored[kRateMode],0,0,"version 2 opens in SYNC");
+    MemoryStream v3; IBStreamer v3Writer(&v3,kLittleEndian);
+    v3Writer.writeInt32(kStateMagic); v3Writer.writeInt32(3);
+    old[kRatePingPong]=1;
+    for(uint32_t i=0;i<18;++i) v3Writer.writeDouble(old[i]);
+    v3.seek(0,IBStream::kIBSeekSet,nullptr); check(readState(&v3,restored),"version 3 loads");
+    near(restored[kRatePingPong],1,0,"version 3 ping-pong preserved");
+    near(restored[kRateEnd],old[kRateEnd],0,"version 3 rate sweep preserved");
+    near(restored[kRateMode],0,0,"version 3 preserves original SYNC sound");
+    near(rateTimeMs(restored[kRateTimeStart]),500,1e-10,"legacy TIME defaults to 500 ms");
 }
 void addParam(ParameterChanges& changes, ParamID id, int32 offset, double value) {
     int32 queueIndex=0, pointIndex=0;
@@ -393,22 +495,50 @@ template<typename Sample> void processorAudio(int sampleSize) {
     changes.clearQueue(); input.silenceFlags=3; p.process(data);
     check(output.silenceFlags==3,"silent input honors host flags"); near(resultL[0],0,0,"stale silent buffer not read");
     data.numSamples=0; data.inputs=nullptr; data.outputs=nullptr; data.numInputs=data.numOutputs=0;
-    changes.clearQueue(); addParam(changes,kLevelEnd,0,0.27); check(p.process(data)==kResultOk,"zero sample parameter flush");
+    changes.clearQueue(); addParam(changes,kLevelEnd,0,0.27);
+    addParam(changes,kRateMode,0,1); addParam(changes,kRateTimeStart,0,rateTimeNormalized(250));
+    addParam(changes,kRateTimeEnd,0,rateTimeNormalized(250));
+    check(p.process(data)==kResultOk,"zero sample parameter flush");
     MemoryStream saved; p.getState(&saved); saved.seek(0,IBStream::kIBSeekSet,nullptr); Parameters restored;
     check(readState(&saved,restored),"processor state valid"); near(restored[kLevelEnd],0.27,0,"flush persisted");
+    near(restored[kRateMode],1,0,"TIME mode persists through processor flush");
+    near(rateTimeMs(restored[kRateTimeStart]),250,1e-10,"TIME endpoint persists through processor flush");
     changes.clearQueue(); addParam(changes,kTriggerSource,0,0); addParam(changes,kBypass,0,0);
     addParam(changes,kLevelStart,0,0); addParam(changes,kLevelEnd,0,1); p.process(data);
     p.setProcessing(false); p.setProcessing(true);
     data.numSamples=256; data.inputs=&input; data.outputs=&output; data.numInputs=data.numOutputs=1;
-    input.silenceFlags=0; changes.clearQueue(); p.process(data);
+    input.silenceFlags=0; changes.clearQueue(); meterChanges.clearQueue(); p.process(data);
     near(resultL[0],1,1e-7,"processing restart arms playback without stopped block");
+    near(meterValue(kCurrentRateTime),rateTimeNormalized(250),1e-12,"processor publishes TIME rate meter");
+    changes.clearQueue();
+    addParam(changes,kLevelStart,0,1); addParam(changes,kLevelEnd,0,1);
+    addParam(changes,kTimeStart,0,0.5); addParam(changes,kTimeEnd,0,0.5);
+    addParam(changes,kRateTimeStart,0,0); addParam(changes,kRateTimeEnd,0,0);
+    data.numSamples=1024;
+    double minimumEnergy=1024;
+    for (int block=0;block<64;++block) {
+        context.projectTimeMusic+=data.numSamples/24000.0;
+        check(p.process(data)==kResultOk,"minimum TIME processor render");
+        changes.clearQueue();
+        double energy=0;
+        for (int sample=0;sample<data.numSamples;++sample) {
+            check(std::isfinite(resultL[sample]),"minimum TIME audio finite");
+            energy+=resultL[sample]*resultL[sample];
+            near(resultR[sample],-0.5*resultL[sample],1e-7,"minimum TIME stereo gain linked");
+        }
+        check(output.silenceFlags==0,"10 ms output must not be flagged silent");
+        check(energy>100,"10 ms processor output must remain audible");
+        minimumEnergy=std::min(minimumEnergy,energy);
+    }
+    std::cout<<"10 ms "<<sampleSize<<"-format processor: minimum block RMS "
+        <<std::sqrt(minimumEnergy/1024)<<'\n';
     SpeakerArrangement mono=SpeakerArr::kMono; check(p.setBusArrangements(&mono,1,&mono,1)==kResultOk,"mono supported");
     p.setProcessing(false); p.setActive(false); p.terminate();
 }
 int main() {
     try {
         waveform(); fades(); looping(); musicalTime(); activation(); transportAllModes(); midiNoteLifecycle(); pingPongFades(); gainBounds();
-        rateFades(); phaseAcrossBlocks(); retriggerTransitions(); state();
+        rateFades(); phaseAcrossBlocks(); timeRates(); minimumTimeAudio(); retriggerTransitions(); state();
         processorAudio<float>(kSample32); processorAudio<double>(kSample64);
         std::cout<<"PASS: MIDI Note start/restart/end reset, overlap IDs, zero-velocity release, sample offsets, transport, ping-pong, rate fades, phase, state, 32/64-bit audio, automation and silence.\n";
         return 0;

@@ -4,7 +4,7 @@
 #include "base/source/fstreamer.h"
 namespace cutter {
 inline constexpr Steinberg::int32 kStateMagic = 0x43555452; // CUTR
-inline constexpr Steinberg::int32 kStateVersion = 3;
+inline constexpr Steinberg::int32 kStateVersion = 4;
 inline bool readState(Steinberg::IBStream* stream, Parameters& result) {
     if (!stream) return false;
     Steinberg::IBStreamer reader(stream, kLittleEndian);
@@ -12,7 +12,7 @@ inline bool readState(Steinberg::IBStream* stream, Parameters& result) {
     if (!reader.readInt32(magic) || magic != kStateMagic ||
         !reader.readInt32(version) || version < 1 || version > kStateVersion) return false;
     Parameters loaded = kDefaults;
-    const uint32_t count = version == 1 ? 13u : version == 2 ? 15u : kParameterCount;
+    const uint32_t count = version == 1 ? 13u : version == 2 ? 15u : version == 3 ? 18u : kParameterCount;
     for (uint32_t i = 0; i < count; ++i)
         if (!reader.readDouble(loaded[i]) || !std::isfinite(loaded[i]) || loaded[i] < 0.0 || loaded[i] > 1.0) return false;
     // Version 1 had one fixed rate. Keep that sound when reopening old sets.

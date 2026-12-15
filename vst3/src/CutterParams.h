@@ -11,14 +11,17 @@ enum Param : uint32_t {
     kTimeStart, kTimeEnd, kTimeBars, kRetrigger, kTriggerSource,
     kTrigger, kWetDry, kBypass,
     // Keep the original IDs stable for saved sets and host automation.
-    kRateEnd, kRateBars, kLevelPingPong, kTimePingPong, kRatePingPong, kParameterCount,
+    kRateEnd, kRateBars, kLevelPingPong, kTimePingPong, kRatePingPong,
+    kRateMode, kRateTimeStart, kRateTimeEnd, kParameterCount,
     kCurrentLevel = 100, kCurrentTime, kLevelProgress, kTimeProgress, kStatus,
-    kCurrentRate, kRateProgress, kMidiNote, kMidiCount
+    kCurrentRate, kRateProgress, kMidiNote, kMidiCount, kCurrentRateTime
 };
 enum class TriggerSource { Playback, Midi, Manual };
 enum class Status { Waiting, Running, Holding, NoTiming, Stopped };
 constexpr double kMaxFadeBars = 64.0;
 constexpr double kMinFadeBars = 0.25;
+constexpr double kMinRateMs = 10.0;
+constexpr double kMaxRateMs = 16000.0;
 struct Rate { const char* name; double quarterNotes; };
 inline constexpr std::array<Rate, 16> kRates {{
     {"1/64", 0.0625}, {"1/32 T", 1.0/12.0}, {"1/32", 0.125},
@@ -31,21 +34,29 @@ inline double clamp01(double v) { return std::isfinite(v) ? std::clamp(v, 0.0, 1
 inline int rateIndex(double v) { return static_cast<int>(std::round(clamp01(v) * (kRates.size()-1))); }
 inline double fadeBars(double v) { return kMinFadeBars + clamp01(v) * (kMaxFadeBars-kMinFadeBars); }
 inline double barsNormalized(double bars) { return clamp01((bars-kMinFadeBars)/(kMaxFadeBars-kMinFadeBars)); }
+inline double rateTimeMs(double normalized) { return kMinRateMs+clamp01(normalized)*(kMaxRateMs-kMinRateMs); }
+inline double rateTimeNormalized(double ms) { return clamp01((ms-kMinRateMs)/(kMaxRateMs-kMinRateMs)); }
 inline TriggerSource triggerSource(double v) { return static_cast<TriggerSource>(static_cast<int>(std::round(clamp01(v)*2.0))); }
 inline constexpr std::array<double, kParameterCount> kDefaults {{
     10.0/15.0, 0.0, 0.0, 1.0, (4.0-kMinFadeBars)/(kMaxFadeBars-kMinFadeBars),
     0.5, 0.5, (4.0-kMinFadeBars)/(kMaxFadeBars-kMinFadeBars),
     0.0, 0.0, 0.0, 1.0, 0.0,
-    10.0/15.0, (4.0-kMinFadeBars)/(kMaxFadeBars-kMinFadeBars), 0.0, 0.0, 0.0
+    10.0/15.0, (4.0-kMinFadeBars)/(kMaxFadeBars-kMinFadeBars), 0.0, 0.0, 0.0,
+    0.0, (500.0-kMinRateMs)/(kMaxRateMs-kMinRateMs), (500.0-kMinRateMs)/(kMaxRateMs-kMinRateMs)
 }};
 using Parameters = std::array<double, kParameterCount>;
 inline double ratePeriod(double normalized) { return kRates[rateIndex(normalized)].quarterNotes; }
 // Equal distances in the fade correspond to equal musical frequency ratios.
-inline double fadedRatePeriod(double start, double end, double progress) {
-    const double a = ratePeriod(start), b = ratePeriod(end);
+inline double interpolatePeriod(double a, double b, double progress) {
     if (a == b || progress <= 0.0) return a;
     if (progress >= 1.0) return b;
     return a*std::exp(std::log(b/a)*clamp01(progress));
+}
+inline double fadedRatePeriod(double start, double end, double progress) {
+    return interpolatePeriod(ratePeriod(start),ratePeriod(end),progress);
+}
+inline double fadedTimePeriod(double start, double end, double progress) {
+    return interpolatePeriod(rateTimeMs(start),rateTimeMs(end),progress);
 }
 // Read-only rate meter represents the period in quarter notes on a log scale.
 inline double rateMeterNormalized(double period) { return clamp01(std::log2(period/0.0625)/9.0); }

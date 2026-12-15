@@ -12,5 +12,5 @@ inline const Steinberg::FUID kControllerUID(0xA2036D50, 0x732F4A1B, 0xA0C7E49E, 
 inline constexpr const char* kPluginName = "Cutter";
 #endif
 inline constexpr const char* kVendor = "VirtualRobot";
-inline constexpr const char* kVersion = "0.4.0";
+inline constexpr const char* kVersion = "0.5.0";
 } // namespace cutter

@@ -13,7 +13,7 @@ struct Timing {
 };
 struct Meter {
     double level = 0.0, time = 0.5, levelProgress = 0.0, timeProgress = 0.0;
-    double rateQuarterNotes = 1.0, rateProgress = 0.0;
+    double rateQuarterNotes = 1.0, rateMilliseconds = 500.0, rateProgress = 0.0;
     Status status = Status::Waiting;
     int midiNote = -1;
     uint32_t midiCount = 0;
@@ -36,6 +36,7 @@ private:
     void rewindFades();
     void stopFades();
     void clearActiveNote();
+    void updateRate(double progress);
     Parameters params_ = kDefaults;
     Meter meter_;
     Timing timing_;

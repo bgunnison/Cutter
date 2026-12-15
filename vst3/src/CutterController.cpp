@@ -5,6 +5,8 @@
 #include "pluginterfaces/base/ustring.h"
 #include "vstgui/lib/cdrawcontext.h"
 #include "vstgui/lib/controls/cautoanimation.h"
+#include "vstgui/lib/controls/ctextlabel.h"
+#include "vstgui/lib/cviewcontainer.h"
 #include <cstring>
 #include <cstdio>
 
@@ -12,6 +14,46 @@ namespace cutter {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 namespace {
+class RateInputs final : public VSTGUI::CViewContainer {
+public:
+    explicit RateInputs(CutterController& controller) : CViewContainer(VSTGUI::CRect(0,0,255,62)), controller_(controller) {
+        setWantsIdle(true);
+        setTransparency(true);
+    }
+    void onIdle() override {
+        const int mode = controller_.getParamNormalized(kRateMode) >= 0.5;
+        if (mode == lastMode_) return;
+        lastMode_ = mode;
+        for (const auto& child : getChildren()) {
+            if (auto* control = dynamic_cast<VSTGUI::CControl*>(child.get())) {
+                const auto tag = control->getTag();
+                if (tag == kRate || tag == kRateEnd || tag == kCurrentRate) child->setVisible(mode == 0);
+                else if (tag == kRateTimeStart || tag == kRateTimeEnd || tag == kCurrentRateTime ||
+                    dynamic_cast<VSTGUI::CTextLabel*>(control)) child->setVisible(mode == 1);
+            }
+        }
+    }
+private:
+    CutterController& controller_;
+    int lastMode_ = -1;
+};
+class RatePreviewHeading final : public VSTGUI::CView {
+public:
+    explicit RatePreviewHeading(CutterController& controller) : CView(VSTGUI::CRect(0,0,500,18)), controller_(controller) {
+        setWantsIdle(true); setMouseEnabled(false);
+    }
+    void onIdle() override { invalid(); }
+    void draw(VSTGUI::CDrawContext* context) override {
+        using namespace VSTGUI;
+        const bool time = controller_.getParamNormalized(kRateMode) >= 0.5;
+        context->setFillColor(CColor(0,10,255)); context->drawRect(getViewSize(),kDrawFilled);
+        context->setFont(kNormalFontSmall,11); context->setFontColor(CColor(230,236,245));
+        context->drawString(time ? "WAVEFORM: 4 SECONDS" : "WAVEFORM: 4 QUARTER NOTES",getViewSize(),kLeftText);
+        setDirty(false);
+    }
+private:
+    CutterController& controller_;
+};
 class RateMeterParameter final : public Parameter {
 public:
     RateMeterParameter() : Parameter(STR16("Current Mute Rate"), kCurrentRate, nullptr,
@@ -55,6 +97,47 @@ public:
 private:
     CutterController& controller_;
 };
+class TriggerHelp final : public VSTGUI::CView {
+public:
+    explicit TriggerHelp(CutterController& controller) : CView(VSTGUI::CRect(0,0,950,54)), controller_(controller) {
+        setWantsIdle(true); setMouseEnabled(false);
+    }
+    void onIdle() override {
+        const auto source = controller_.getParamNormalized(kTriggerSource);
+        if (source != lastSource_) { lastSource_ = source; invalid(); }
+    }
+    void draw(VSTGUI::CDrawContext* context) override {
+        using namespace VSTGUI;
+        const auto source = triggerSource(controller_.getParamNormalized(kTriggerSource));
+        std::array<const char*, 3> lines;
+        if (source == TriggerSource::Midi) {
+            lines = {{
+                "Separate MIDI track (no instrument): MIDI To upper = Cutter's track; lower = 1-Cutter. Monitor Auto for clips.",
+                "Press Play and launch both clips. Note-on starts/restarts fades; note-off resets. Check the MIDI count above.",
+                "Live keyboard: arm the MIDI track or use Monitor In. Retrigger loops while held; Ping-Pong reverses each fade."
+            }};
+        } else {
+            lines = {{
+                source == TriggerSource::Manual
+                    ? "Play + Manual: press Play to start the fades; TRIGGER restarts them. Stop resets the fades and returns dry."
+                    : "Playback: press Play to start all fades. TRIGGER restarts them while playing. Stop resets the fades and returns dry.",
+                "To use notes, select MIDI Note. Route another MIDI track (no instrument) to Cutter's track, then 1-Cutter.",
+                "Press Play and launch its note clip. Retrigger repeats fades; Ping-Pong alternates each fade Start > End > Start."
+            }};
+        }
+        const auto r = getViewSize();
+        context->setFillColor(CColor(0,10,255)); context->drawRect(r,kDrawFilled);
+        context->setFont(kNormalFontSmall,11); context->setFontColor(CColor(230,236,245));
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const double y = r.top+18.0*i;
+            context->drawString(lines[i],CRect(r.left,y,r.right,y+18),kLeftText);
+        }
+        setDirty(false);
+    }
+private:
+    CutterController& controller_;
+    double lastSource_ = -1.0;
+};
 class CutterPreview final : public VSTGUI::CView {
 public:
     explicit CutterPreview(CutterController& controller) : CView(VSTGUI::CRect(0,0,700,130)), controller_(controller) {
@@ -72,7 +155,10 @@ public:
         const bool live = state == static_cast<int>(Status::Running) || state == static_cast<int>(Status::Holding);
         const double duty = val(live ? kCurrentTime : kTimeStart);
         const double level = val(live ? kCurrentLevel : kLevelStart);
-        const double period = live ? rateMeterPeriod(val(kCurrentRate)) : ratePeriod(val(kRate));
+        const bool timeRate = val(kRateMode) >= 0.5;
+        const double period = timeRate
+            ? rateTimeMs(val(live ? kCurrentRateTime : kRateTimeStart))/1000.0
+            : live ? rateMeterPeriod(val(kCurrentRate)) : ratePeriod(val(kRate));
         const double left = r.left+16, top = r.top+14, width = r.getWidth()-32, height = r.getHeight()-52;
         context->setFrameColor(CColor(42,53,72));
         context->setLineWidth(1);
@@ -105,7 +191,7 @@ public:
             context->drawRect(CRect(x,r.bottom-23,x+130*progress,r.bottom-15), kDrawFilled);
         };
         bar(left+260, "LEVEL", val(kLevelProgress), CColor(84,255,234));
-        bar(left+470, "TIME", val(kTimeProgress), CColor(255,162,76));
+        bar(left+470, "DUTY", val(kTimeProgress), CColor(255,162,76));
         bar(left+680, "RATE", val(kRateProgress), CColor(186,156,255));
         setDirty(false);
     }
@@ -128,6 +214,11 @@ tresult PLUGIN_API CutterController::initialize(FUnknown* context) {
         param->setPrecision(2);
         parameters.addParameter(param);
     };
+    auto* rateMode = new StringListParameter(STR16("Rate Mode"), kRateMode);
+    rateMode->appendString(STR16("SYNC")); rateMode->appendString(STR16("TIME"));
+    parameters.addParameter(rateMode);
+    range(STR16("Rate Time Start"), kRateTimeStart, STR16("ms"), kMinRateMs, kMaxRateMs, 500);
+    range(STR16("Rate Time End"), kRateTimeEnd, STR16("ms"), kMinRateMs, kMaxRateMs, 500);
     range(STR16("Shape: Square to Sine"), kShape, STR16("%"), 0, 100, 0);
     range(STR16("Mute Level Start"), kLevelStart, STR16("%"), 0, 100, 0);
     range(STR16("Mute Level End"), kLevelEnd, STR16("%"), 0, 100, 100);
@@ -158,6 +249,9 @@ tresult PLUGIN_API CutterController::initialize(FUnknown* context) {
     parameters.addParameter(STR16("Rate Fade Progress"), nullptr, 0, 0, meterFlags, kRateProgress);
     parameters.addParameter(STR16("MIDI Note Received"), nullptr, 128, 0, meterFlags, kMidiNote);
     parameters.addParameter(STR16("MIDI Notes Received"), nullptr, 9999, 0, meterFlags, kMidiCount);
+    auto* rateTimeMeter = new RangeParameter(STR16("Current Rate Time"), kCurrentRateTime, STR16("ms"),
+        kMinRateMs, kMaxRateMs, 500, 0, meterFlags);
+    rateTimeMeter->setPrecision(2); parameters.addParameter(rateTimeMeter);
     return kResultOk;
 }
 IPlugView* PLUGIN_API CutterController::createView(FIDString name) {
@@ -173,6 +267,9 @@ VSTGUI::CView* CutterController::createCustomView(VSTGUI::UTF8StringPtr name, co
     const VSTGUI::IUIDescription*, VSTGUI::VST3Editor*) {
     if (std::strcmp(name, "CutterPreview") == 0) return new CutterPreview(*this);
     if (std::strcmp(name, "MidiMonitor") == 0) return new MidiMonitor(*this);
+    if (std::strcmp(name, "TriggerHelp") == 0) return new TriggerHelp(*this);
+    if (std::strcmp(name, "RateInputs") == 0) return new RateInputs(*this);
+    if (std::strcmp(name, "RatePreviewHeading") == 0) return new RatePreviewHeading(*this);
     return nullptr;
 }
 VSTGUI::CView* CutterController::verifyView(VSTGUI::CView* view, const VSTGUI::UIAttributes& attributes,
